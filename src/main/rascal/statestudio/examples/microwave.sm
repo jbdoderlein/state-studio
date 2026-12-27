@@ -1,0 +1,26 @@
+machine Microwave
+
+// This design has a bug. Select "Verify" to find it.
+var seconds = 0
+var heating = false
+
+event open, close, more, start, tick
+
+initial state Closed {
+  on open -> Open
+  on more when seconds < 30 -> Closed do seconds := seconds + 10
+  on start when seconds > 0 -> Cooking do heating := true
+}
+
+state Cooking {
+  on tick when seconds > 10 -> Cooking do seconds := seconds - 10
+  on tick when seconds <= 10 -> Closed do seconds := 0, heating := false
+  on open -> Open
+}
+
+state Open {
+  on close -> Closed
+}
+
+always in Open ==> !heating
+always in Cooking ==> seconds > 0

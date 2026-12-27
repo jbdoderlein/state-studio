@@ -1,0 +1,36 @@
+machine Elevator
+
+var floor = 0
+var goal = 0
+var top = 4
+
+event call, up, down, arrive, alarm, reset
+
+initial state Idle {
+  on call when goal < top -> Idle do goal := goal + 1
+  on call when goal == top -> Idle do goal := 0
+  on up when goal > floor -> Rising
+  on down when goal < floor -> Falling
+}
+
+state Rising {
+  on up when floor < goal -> Rising do floor := floor + 1
+  on arrive when floor == goal -> Doors
+  on alarm -> Stopped
+}
+
+state Falling {
+  on down when floor > goal -> Falling do floor := floor - 1
+  on arrive when floor == goal -> Doors
+  on alarm -> Stopped
+}
+
+state Doors {
+  on reset -> Idle
+}
+
+final state Stopped {
+}
+
+always floor >= 0 && floor <= top
+always in Doors ==> floor == goal

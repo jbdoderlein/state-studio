@@ -1,0 +1,23 @@
+machine Turnstile
+
+// The gate closes for service after three visitors.
+var visitors = 0
+var limit = 3
+
+event coin, push, repair
+
+initial state Locked {
+  on coin when visitors < limit -> Unlocked
+  on coin when visitors >= limit -> Service
+}
+
+state Unlocked {
+  on push -> Locked do visitors := visitors + 1
+  on coin -> Unlocked
+}
+
+state Service {
+  on repair -> Locked do visitors := 0
+}
+
+always visitors >= 0 && visitors <= limit
