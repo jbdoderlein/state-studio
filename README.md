@@ -18,6 +18,17 @@ mvn package              # writes target/rascal-wasm/
 mvn rascal-wasm:serve    # http://localhost:8080
 ```
 
+This site contains the Rascal interpreter. To compile the application to one Wasm file, give a checkout of
+[rascal-wasm-interpreter](https://github.com/jbdoderlein/rascal-wasm-interpreter) at the version of the plugin.
+This needs Rust with the target `wasm32-unknown-unknown`.
+
+```sh
+mvn package -Drascal-wasm.compiled=true -Drascal-wasm.runtimeCheckout=/path/to/rascal-wasm-interpreter
+```
+
+After each push to `main`, `.github/workflows/pages.yml` publishes the compiled application on
+<https://jbdoderlein.github.io/state-studio/>.
+
 If the Rascal compiler reports `MultipleKey` after you rename a declaration, run `mvn clean package`.
 
 ## Run on the JVM

@@ -1,0 +1,86 @@
+name: Publish State Studio
+
+# Compile the application to one Wasm file, and publish it on GitHub Pages.
+# A pull request only builds the site.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the version of rascal-wasm from pom.xml
+        id: version
+        run: |
+          version=$(sed -n 's|.*<rascal-wasm.version>\(.*\)</rascal-wasm.version>.*|\1|p' pom.xml)
+          test -n "$version"
+          echo "rascal-wasm=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: dtolnay/rust-toolchain@stable
+        id: rust
+        with:
+          targets: wasm32-unknown-unknown
+
+      # The plugin is not in a public Maven repository. Build it once for each version.
+      # The compiled mode also needs the checkout of the runtime.
+      - uses: actions/cache@v4
+        id: runtime
+        with:
+          path: |
+            rascal-wasm
+            ~/.cargo/registry
+            ~/.m2/repository
+          key: rascal-wasm-${{ steps.version.outputs.rascal-wasm }}-${{ steps.rust.outputs.cachekey }}
+      - uses: actions/checkout@v4
+        if: steps.runtime.outputs.cache-hit != 'true'
+        with:
+          repository: jbdoderlein/rascal-wasm-interpreter
+          ref: v${{ steps.version.outputs.rascal-wasm }}
+          path: rascal-wasm
+      - name: Build the Maven plugin
+        if: steps.runtime.outputs.cache-hit != 'true'
+        run: |
+          python3 rascal-wasm/scripts/package.py
+          python3 rascal-wasm/scripts/package-maven-plugin.py --install
+
+      - name: Compile the application
+        run: >
+          mvn -B package
+          -Drascal-wasm.compiled=true
+          -Drascal-wasm.strict=true
+          -Drascal-wasm.runtimeCheckout="$GITHUB_WORKSPACE/rascal-wasm"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/rascal-wasm
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
